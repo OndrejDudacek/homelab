@@ -1,21 +1,21 @@
 # Self-Hosted Homelab Infrastructure
 
-Produkční domácí server postavený na **Ubuntu Server 24.04 LTS** a **Docker Compose**. Slouží k self-hostingu klíčových osobních služeb – od síťového DNS filtrování a správy hesel přes synchronizaci poznámek až po zálohování fotografií, time-tracking a automatizaci chytré domácnosti.
+Production home server running on **Ubuntu Server 24.04 LTS** and **Docker Compose**, hosted on a repurposed Lenovo ThinkPad T520. It provides self-hosted alternatives for essential personal services—including network-wide DNS ad-blocking, password management, note synchronization, photo backups, time tracking, and home automation.
 
-## Architektura a síťový tok
+## Architecture & Network Flow
 
-Veškerý vzdálený přístup probíhá výhradně přes šifrovaný **Cloudflare Tunnel**. Na domácím routeru nejsou otevřené žádné příchozí porty (žádný port forwarding).
+All remote access is routed exclusively through an encrypted **Cloudflare Tunnel**. No inbound ports are open on the home router (zero port forwarding), eliminating direct exposure of the public IP address.
 
-* **Ingress vrstva (`proxy-sit`):** sdílená externí Docker síť, která propojuje daemon `cloudflared` pouze se vstupními body jednotlivých aplikací
-* **Backend vrstva (`internal` / `immich-internal`):** izolované bridge sítě pro databáze (PostgreSQL, Valkey/Redis), ML inference a interní API (Gotenberg), ke kterým nemá reverzní proxy přímý přístup
-* **Host vrstva (`network_mode: host`):** AdGuard Home (přímá vazba na port 53 a zachování reálných IP adres klientů v lokální síti) a Home Assistant (mDNS a D-Bus pro objevování IoT zařízení)
+* **Ingress layer (`proxy-sit`):** shared external Docker network connecting the `cloudflared` daemon only to application entry points
+* **Backend layer (`internal` / `immich-internal`):** isolated bridge networks for databases (PostgreSQL, Valkey/Redis), ML inference, and internal APIs (Gotenberg), preventing direct access from the reverse proxy
+* **Host layer (`network_mode: host`):** AdGuard Home (direct port 53 binding and preservation of real LAN client IP addresses) and Home Assistant (mDNS and D-Bus integration for local IoT discovery)
 
 ```mermaid
 graph TD
-    User((Uživatel / Internet)) -->|HTTPS| CF[Cloudflare Edge & Zero Trust]
-    CF -->|Šifrovaný tunel| CFD[cloudflared]
+    User((User / Internet)) -->|HTTPS| CF[Cloudflare Edge & Zero Trust]
+    CF -->|Encrypted Tunnel| CFD[cloudflared]
 
-    subgraph Host [Ubuntu Server 24.04 LTS]
+    subgraph Host [Ubuntu Server 24.04 LTS - ThinkPad T520]
         subgraph ProxyNet [Docker Network: proxy-sit]
             CFD --> IM[Immich Server]
             CFD --> ST[Solidtime App]
@@ -36,28 +36,28 @@ graph TD
         end
 
         subgraph HostNet [Host Network Mode]
-            AGH[AdGuard Home / DNS] <-->|Port 53 / LAN| LAN[Lokální síť]
-            HA[Home Assistant] <-->|D-Bus / LAN| IOT[Lokální IoT zařízení]
+            AGH[AdGuard Home / DNS] <-->|Port 53 / LAN| LAN[Local Network]
+            HA[Home Assistant] <-->|D-Bus / LAN| IOT[Local IoT Devices]
         end
     end
 
 ```
 
-## Provozované služby
+## Services
 
-| Služba | Popis | Síťová zóna | Klíčové komponenty |
+| Service | Purpose | Network Zone | Key Components |
 | --- | --- | --- | --- |
-| **AdGuard Home** | Lokální DNS server a blokování reklam/trackerů | `host` | Port 53 (DNS), perzistentní konfigurace a query logy |
-| **Home Assistant** | Automatizace chytré domácnosti | `host` | Core kontejner, D-Bus integrace |
-| **Vaultwarden** | Self-hosted správce hesel (Bitwarden API) | `proxy-sit` | Rust server, WebSockets, vypnutá veřejná registrace |
-| **Immich** | Zálohování a správa fotografií s AI vyhledáváním | `proxy-sit` + `immich-internal` | PostgreSQL (`pgvectors`), Valkey, ML kontejner |
-| **Obsidian LiveSync** | Real-time synchronizace znalostní báze | `proxy-sit` | Apache CouchDB |
-| **Solidtime** | Time-tracking a fakturace projektů | `proxy-sit` + `internal` | Laravel (HTTP, worker, scheduler), PostgreSQL 15, Gotenberg |
-| **Cloudflared** | Bezpečné tunelování bez otevřených portů | `proxy-sit` | Cloudflare Zero Trust daemon |
+| **AdGuard Home** | Network-wide DNS server and ad/tracker blocker | `host` | Port 53 (DNS), persistent config and query logs |
+| **Home Assistant** | Smart home automation hub | `host` | Core container, D-Bus integration |
+| **Vaultwarden** | Self-hosted password manager (Bitwarden API) | `proxy-sit` | Rust server, WebSockets, signups disabled |
+| **Immich** | Photo and video backup with AI search | `proxy-sit` + `immich-internal` | PostgreSQL (`pgvectors`), Valkey, ML container |
+| **Obsidian LiveSync** | Real-time knowledge base synchronization | `proxy-sit` | Apache CouchDB |
+| **Solidtime** | Time tracking and project billing | `proxy-sit` + `internal` | Laravel (HTTP, worker, scheduler), PostgreSQL 15, Gotenberg |
+| **Cloudflared** | Secure tunneling without open ports | `proxy-sit` | Cloudflare Zero Trust daemon |
 
-## Struktura repozitáře
+## Repository Structure
 
-Každý stack má vlastní izolovanou složku se svým `docker-compose.yml` a šablonou proměnných (`.env.example`). Kořenový `docker-compose.yml` je všechny propojuje přes direktivu `include:` pro snadnou hromadnou správu a aktualizace.
+Each stack lives in its own isolated directory with a dedicated `docker-compose.yml` and `.env.example` template. The root `docker-compose.yml` ties all stacks together using the `include:` directive for centralized management and updates.
 
 ```text
 homelab/
@@ -68,29 +68,29 @@ homelab/
 ├── obsidian-livesync/     # docker-compose.yml + .env.example
 ├── solidtime/             # docker-compose.yml + .env.example + laravel.env.example
 ├── vaultwarden/           # docker-compose.yml
-├── docker-compose.yml     # Globální compose s include:
+├── docker-compose.yml     # Root compose file using include:
 ├── .gitignore
 └── README.md
 
 ```
 
-## Hardware a prostředí
+## Hardware & Environment
 
-* **zařízení:** Lenovo ThinkPad T520 (`4243G62`)
+* **Device:** Lenovo ThinkPad T520 (`4243G62`)
 * **CPU:** Intel Core i5-2430M @ 2.40 GHz
 * **RAM:** 4 GB DDR3
-* **úložiště:** 500 GB HDD (Seagate Momentus `ST9500420AS`)
+* **Storage:** 500 GB HDD (Seagate Momentus `ST9500420AS`)
 * **OS:** Ubuntu 24.04.5 LTS (`x86_64`)
 
-## Bezpečnost a správa
+## Security & Management
 
-* **Zero Open Ports:** žádná veřejná IPv4 adresa ani port forwarding na routeru; veškerý provoz prochází přes Cloudflare Zero Trust
-* **Princip nejmenších oprávnění:** kontejnery běžící pod non-root UID/GID (např. `1000:1000` u Solidtime, `5984:5984` u CouchDB), vypnuté registrace nových uživatelů ve Vaultwardenu (`SIGNUPS_ALLOWED=false`)
-* **Oddělení konfigurace:** citlivé údaje jsou uložené mimo Git v lokálních souborech `.env` a `laravel.env`; repozitář obsahuje pouze šablony `.env.example`
+* **Zero Open Ports:** no public IPv4 exposure or port forwarding on the router; all external traffic passes through Cloudflare Zero Trust
+* **Least Privilege:** containers run under non-root UID/GID where applicable (e.g. `1000:1000` for Solidtime, `5984:5984` for CouchDB), with public signups disabled in Vaultwarden (`SIGNUPS_ALLOWED=false`)
+* **Configuration Separation:** sensitive credentials remain outside Git in local `.env` and `laravel.env` files; the repository tracks only `.env.example` templates
 
-## Nasazení a aktualizace
+## Deployment & Updates
 
-1. Naklonuj repozitář a vytvoř sdílenou proxy síť:
+1. Clone the repository and create the shared proxy network:
 
 ```bash
 git clone [https://github.com/ondrejdudacek/homelab.git](https://github.com/ondrejdudacek/homelab.git)
@@ -100,7 +100,7 @@ docker network create proxy-sit
 ```
 
 
-2. V adresářích služeb, které vyžadují proměnné prostředí, zkopíruj šablony a doplň vlastní hodnoty:
+2. Copy the environment templates and fill in your own secrets:
 
 ```bash
 cp cloudflared/.env.example cloudflared/.env
@@ -108,11 +108,13 @@ cp immich/.env.example immich/.env
 cp obsidian-livesync/.env.example obsidian-livesync/.env
 cp solidtime/.env.example solidtime/.env
 cp solidtime/laravel.env.example solidtime/laravel.env
+
 ```
 
 
-3. Spusť nebo aktualizuj celý homelab jedním příkazem z kořenové složky:
+3. Start or update the entire homelab stack from the root directory:
 
 ```bash
 docker compose pull && docker compose up -d
+
 ```
