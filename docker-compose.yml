@@ -1,0 +1,10 @@
+name: homelab
+
+include:
+  - ./cloudflared/docker-compose.yml
+  - ./immich/docker-compose.yml
+  - ./solidtime/docker-compose.yml
+  - ./vaultwarden/docker-compose.yml
+  - ./homeassistant/docker-compose.yml
+  - ./obsidian-livesync/docker-compose.yml
+  - ./adguardhome/docker-compose.yml
