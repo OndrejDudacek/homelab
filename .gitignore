@@ -1,0 +1,21 @@
+# citlivé soubory prostředí a klíče
+.env
+laravel.env
+*.key
+*.pem
+*.log
+
+# perzistentní data a databáze
+**/db-data/
+**/postgres/
+**/vw-data/
+**/library/
+**/couchdb-data/
+**/couchdb-etc/
+**/config/
+**/work/
+**/conf/
+**/app-storage/
+**/storage/
+**/logs/
+**/tmp/
